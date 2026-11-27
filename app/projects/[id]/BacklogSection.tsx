@@ -628,9 +628,23 @@ export default function BacklogSection({
             </p>
           </div>
 
-          <span className="rounded-full bg-violet-100 px-3 py-1.5 text-sm font-semibold text-violet-800">
-            {epics.length} Epic(s)
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-violet-100 px-3 py-1.5 text-sm font-semibold text-violet-800">
+              {epics.length} Epic(s)
+            </span>
+            <Link
+              href={`/projects/${projectId}/tasks/new?type=EPIC`}
+              className="inline-flex items-center rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-violet-700"
+            >
+              + Nouvelle Epic
+            </Link>
+            <Link
+              href={`/projects/${projectId}/tasks/new?type=STORY`}
+              className="inline-flex items-center rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-700"
+            >
+              + Nouvelle Story
+            </Link>
+          </div>
         </div>
 
         {epics.length === 0 ? (

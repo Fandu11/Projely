@@ -16,8 +16,19 @@ type ElementType = (typeof elementTypes)[number];
 type TaskStatus = (typeof statuses)[number];
 type TaskPriority = (typeof priorities)[number];
 
-function redirectWithError(projectId: string, error: string): never {
-  redirect(`/projects/${projectId}/tasks/new?error=${error}`);
+function redirectWithError(
+  projectId: string,
+  error: string,
+  type?: string,
+): never {
+  const params = new URLSearchParams({ error });
+  const validType = elementTypes.find((elementType) => elementType === type);
+
+  if (validType) {
+    params.set("type", validType);
+  }
+
+  redirect(`/projects/${projectId}/tasks/new?${params.toString()}`);
 }
 
 function getFormValue(formData: FormData, key: string): string {
@@ -70,7 +81,7 @@ export async function createProjectElement(
     title.length > 200 ||
     (description !== null && description.length > 5000)
   ) {
-    redirectWithError(project.id, "invalid");
+    redirectWithError(project.id, "invalid", rawType);
   }
 
   const type = rawType as ElementType;
@@ -88,17 +99,17 @@ export async function createProjectElement(
     (!statuses.includes(rawStatus as TaskStatus) ||
       !priorities.includes(rawPriority as TaskPriority))
   ) {
-    redirectWithError(project.id, "invalid");
+    redirectWithError(project.id, "invalid", rawType);
   }
 
   if (!isTaskOrBug && (sprintId || assigneeId)) {
     // Ces champs ne doivent pas être utilisés pour les Epics et Stories.
-    redirectWithError(project.id, "invalid");
+    redirectWithError(project.id, "invalid", rawType);
   }
 
   // 5. Validation du parent selon le type d'élément
   if (type === "EPIC" && parentId) {
-    redirectWithError(project.id, "parent");
+    redirectWithError(project.id, "parent", rawType);
   }
 
   let validParentId: string | null = null;
@@ -114,7 +125,7 @@ export async function createProjectElement(
     });
 
     if (!epic) {
-      redirectWithError(project.id, "parent");
+      redirectWithError(project.id, "parent", rawType);
     }
 
     validParentId = epic.id;
@@ -132,7 +143,7 @@ export async function createProjectElement(
     });
 
     if (!story) {
-      redirectWithError(project.id, "parent");
+      redirectWithError(project.id, "parent", rawType);
     }
 
     validParentId = story.id;
@@ -149,7 +160,7 @@ export async function createProjectElement(
     });
 
     if (!sprint) {
-      redirectWithError(project.id, "sprint");
+      redirectWithError(project.id, "sprint", rawType);
     }
   }
 
@@ -167,7 +178,7 @@ export async function createProjectElement(
     });
 
     if (!assignee) {
-      redirectWithError(project.id, "assignee");
+      redirectWithError(project.id, "assignee", rawType);
     }
   }
 
@@ -214,5 +225,7 @@ export async function createProjectElement(
   revalidatePath(`/projects/${project.id}/tasks/new`);
   revalidatePath(`/projects/${project.id}/sprints`);
 
-  redirect(`/projects/${project.id}`);
+  const destinationTab =
+    type === "EPIC" || type === "STORY" ? "backlog" : "tasks";
+  redirect(`/projects/${project.id}?tab=${destinationTab}`);
 }

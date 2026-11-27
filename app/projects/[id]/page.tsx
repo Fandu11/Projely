@@ -333,7 +333,7 @@ async function ProjectContent({
             className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
           >
             <span className="text-lg">+</span>
-            Nouvelle tâche
+            Nouvel élément
           </Link>
         </div>
       </header>

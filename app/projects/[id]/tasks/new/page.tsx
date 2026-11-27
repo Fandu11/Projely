@@ -12,7 +12,7 @@ export const instant = false;
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; type?: string }>;
 };
 
 const elementTypes = [
@@ -49,7 +49,10 @@ export default async function NewProjectElementPage({
   searchParams,
 }: PageProps) {
   const { id: projectId } = await params;
-  const { error } = await searchParams;
+  const { error, type } = await searchParams;
+  const initialType =
+    elementTypes.find((elementType) => elementType.value === type)?.value ??
+    "TASK";
 
   // Authentification
   const session = await auth.api.getSession({
@@ -192,7 +195,7 @@ export default async function NewProjectElementPage({
           <select
             id="type"
             name="type"
-            defaultValue="TASK"
+            defaultValue={initialType}
             required
             className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           >
