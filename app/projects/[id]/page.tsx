@@ -144,11 +144,13 @@ async function ProjectContent({
                 select: {
                   id: true,
                   title: true,
+                  description: true,
                   type: true,
                   status: true,
                   priority: true,
                   storyId: true,
                   sprintId: true,
+                  assigneeId: true,
                   assignee: {
                     select: {
                       id: true,
@@ -172,11 +174,13 @@ async function ProjectContent({
             select: {
               id: true,
               title: true,
+              description: true,
               type: true,
               status: true,
               priority: true,
               storyId: true,
               sprintId: true,
+              assigneeId: true,
               assignee: {
                 select: {
                   id: true,
@@ -254,9 +258,13 @@ async function ProjectContent({
     select: {
       id: true,
       title: true,
+      description: true,
       type: true,
       status: true,
       priority: true,
+      storyId: true,
+      sprintId: true,
+      assigneeId: true,
       assignee: {
         select: {
           id: true,
@@ -356,20 +364,42 @@ async function ProjectContent({
         owner={project.owner}
         members={project.members}
         standaloneTasks={standaloneTasks}
+        projectTasks={tasks.map((task) => ({
+          id: task.id,
+          title: task.title,
+          description: task.description,
+          type: task.type,
+          status: task.status,
+          priority: task.priority,
+          storyId: task.storyId,
+          sprintId: task.sprintId,
+          assigneeId: task.assigneeId,
+        }))}
+        sidebarSprints={project.sprints.map((sprint) => ({
+          id: sprint.id,
+          name: sprint.name,
+          status: sprint.status,
+        }))}
         epics={project.epics.map((epic) => ({
           id: epic.id,
           name: epic.name,
+          description: epic.description,
           stories: epic.stories.map((story) => ({
             id: story.id,
             title: story.title,
             description: story.description,
+            epicId: story.epicId,
             sprintId: story.sprintId,
             tasks: story.tasks.map((task) => ({
               id: task.id,
               title: task.title,
+              description: task.description,
               type: task.type,
               status: task.status,
               priority: task.priority,
+              storyId: task.storyId,
+              sprintId: task.sprintId,
+              assigneeId: task.assigneeId,
               assignee: task.assignee,
             })),
           })),
@@ -378,13 +408,18 @@ async function ProjectContent({
           id: story.id,
           title: story.title,
           description: story.description,
+          epicId: story.epicId,
           sprintId: story.sprintId,
           tasks: story.tasks.map((task) => ({
             id: task.id,
             title: task.title,
+            description: task.description,
             type: task.type,
             status: task.status,
             priority: task.priority,
+            storyId: task.storyId,
+            sprintId: task.sprintId,
+            assigneeId: task.assigneeId,
             assignee: task.assignee,
           })),
         }))}
@@ -424,6 +459,7 @@ async function ProjectContent({
                       <Link
                         key={task.id}
                         href={`/projects/${project.id}/tasks/${task.id}/edit`}
+                        data-project-task-id={task.id}
                         aria-label={`Modifier la tâche : ${task.title}`}
                         className="block rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >

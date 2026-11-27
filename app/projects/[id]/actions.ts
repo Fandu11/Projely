@@ -16,6 +16,7 @@ const allowedStatuses = [
 ] as const;
 
 const allowedTypes = ["TASK", "BUG"] as const;
+const allowedPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 
 export type MemberActionState = {
   success?: string;
@@ -399,6 +400,7 @@ export async function updateBacklogEpic(
   projectId: string,
   epicId: string,
   name: string,
+  description = "",
 ): Promise<UpdateBacklogResult> {
   try {
     if (!(await canEditProject(projectId))) {
@@ -409,8 +411,9 @@ export async function updateBacklogEpic(
     }
 
     const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
 
-    if (!trimmedName) {
+    if (!trimmedName || trimmedName.length > 200 || trimmedDescription.length > 5000) {
       return {
         success: false,
         error: "Le nom de l'Epic ne peut pas être vide.",
@@ -424,6 +427,7 @@ export async function updateBacklogEpic(
       },
       data: {
         name: trimmedName,
+        description: trimmedDescription || null,
       },
     });
 
@@ -452,6 +456,7 @@ export async function updateBacklogStory(
   storyId: string,
   title: string,
   epicId: string | null,
+  description = "",
 ): Promise<UpdateBacklogResult> {
   try {
     if (!(await canEditProject(projectId))) {
@@ -462,8 +467,13 @@ export async function updateBacklogStory(
     }
 
     const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
 
-    if (!trimmedTitle) {
+    if (
+      !trimmedTitle ||
+      trimmedTitle.length > 200 ||
+      trimmedDescription.length > 5000
+    ) {
       return {
         success: false,
         error: "Le titre de la Story ne peut pas être vide.",
@@ -495,6 +505,7 @@ export async function updateBacklogStory(
       data: {
         title: trimmedTitle,
         epicId,
+        description: trimmedDescription || null,
       },
     });
 
@@ -515,6 +526,141 @@ export async function updateBacklogStory(
       success: false,
       error: "Impossible de modifier la Story.",
     };
+  }
+}
+
+type ProjectTaskUpdate = {
+  title: string;
+  description: string;
+  type: (typeof allowedTypes)[number];
+  status: (typeof allowedStatuses)[number];
+  priority: (typeof allowedPriorities)[number];
+  storyId: string | null;
+  sprintId: string | null;
+  assigneeId: string | null;
+};
+
+export async function updateProjectTask(
+  projectId: string,
+  taskId: string,
+  input: ProjectTaskUpdate,
+): Promise<UpdateBacklogResult> {
+  try {
+    const session = await getSession();
+
+    if (!session?.user?.id) {
+      return { success: false, error: "Tu dois être connecté pour modifier cette tâche." };
+    }
+
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        OR: [
+          { ownerId: session.user.id },
+          { members: { some: { id: session.user.id } } },
+        ],
+      },
+      select: {
+        id: true,
+        ownerId: true,
+        members: { select: { id: true } },
+      },
+    });
+
+    if (!project) {
+      return { success: false, error: "Tu n'as pas accès à ce projet." };
+    }
+
+    const title = input.title.trim();
+    const description = input.description.trim();
+
+    if (
+      !title ||
+      title.length > 150 ||
+      description.length > 2000 ||
+      !allowedTypes.includes(input.type) ||
+      !allowedStatuses.includes(input.status) ||
+      !allowedPriorities.includes(input.priority)
+    ) {
+      return { success: false, error: "Vérifie les champs de la tâche." };
+    }
+
+    if (input.storyId) {
+      const story = await prisma.story.findFirst({
+        where: { id: input.storyId, projectId: project.id },
+        select: { id: true },
+      });
+      if (!story) {
+        return { success: false, error: "La Story choisie n'appartient pas à ce projet." };
+      }
+    }
+
+    if (input.sprintId) {
+      const sprint = await prisma.sprint.findFirst({
+        where: { id: input.sprintId, projectId: project.id },
+        select: { id: true },
+      });
+      if (!sprint) {
+        return { success: false, error: "Le Sprint choisi n'appartient pas à ce projet." };
+      }
+    }
+
+    if (
+      input.assigneeId &&
+      input.assigneeId !== project.ownerId &&
+      !project.members.some((member) => member.id === input.assigneeId)
+    ) {
+      return { success: false, error: "La personne choisie n'appartient pas à ce projet." };
+    }
+
+    const result = await prisma.task.updateMany({
+      where: { id: taskId, projectId: project.id },
+      data: {
+        title,
+        description: description || null,
+        type: input.type,
+        status: input.status,
+        priority: input.priority,
+        storyId: input.storyId,
+        sprintId: input.sprintId,
+        assigneeId: input.assigneeId,
+      },
+    });
+
+    if (result.count === 0) {
+      return { success: false, error: "Tâche introuvable dans ce projet." };
+    }
+
+    revalidatePath(`/projects/${project.id}`);
+    return { success: true };
+  } catch (error) {
+    console.error("Erreur modification tâche :", error);
+    return { success: false, error: "Impossible de modifier la tâche." };
+  }
+}
+
+export async function deleteProjectTask(
+  projectId: string,
+  taskId: string,
+): Promise<UpdateBacklogResult> {
+  try {
+    if (!(await canEditProject(projectId))) {
+      return { success: false, error: "Tu n'as pas le droit de modifier ce projet." };
+    }
+
+    const result = await prisma.task.deleteMany({
+      where: { id: taskId, projectId },
+    });
+
+    if (result.count === 0) {
+      return { success: false, error: "Tâche introuvable dans ce projet." };
+    }
+
+    revalidatePath(`/projects/${projectId}`);
+    return { success: true };
+  } catch (error) {
+    console.error("Erreur suppression tâche :", error);
+    return { success: false, error: "Impossible de supprimer la tâche." };
   }
 }
 

@@ -6,27 +6,27 @@ import {
   useState,
   useTransition,
 } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 
 import BacklogSection from "./BacklogSection";
+import ProjectItemSidebar from "./ProjectItemSidebar";
 import SprintsSection from "./SprintsSection";
 import ProjectSettings from "./ProjectSettings";
+import type {
+  ProjectEpicItem,
+  ProjectItemSelection,
+  ProjectSidebarSprint,
+  ProjectStoryItem,
+  ProjectTaskItem,
+} from "./project-item-types";
 
 import {
   addProjectMember,
   removeProjectMember,
   updateStorySprint,
-  updateStoryTaskAssignee,
-  updateStoryTaskStatus,
   type MemberActionState,
 } from "./actions";
-import {
-  getStoryAssignees,
-  getStoryStatus,
-  type StoryStatus,
-} from "./story-utils";
 
 type ProjectMember = {
   id: string;
@@ -57,26 +57,16 @@ type ProjectSprint = {
   stories: SprintStory[];
 };
 
-type BacklogTask = {
-  id: string;
-  title: string;
-  type: "TASK" | "BUG";
-  status: "TODO" | "IN_PROGRESS" | "TO_REVIEW" | "DONE";
-  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+type BacklogTask = ProjectTaskItem & {
   assignee: ProjectMember | null;
 };
 
-type BacklogStory = {
-  id: string;
-  title: string;
-  description: string | null;
+type BacklogStory = ProjectStoryItem & {
   sprintId: string | null;
   tasks: BacklogTask[];
 };
 
-type BacklogEpic = {
-  id: string;
-  name: string;
+type BacklogEpic = ProjectEpicItem & {
   stories: BacklogStory[];
 };
 
@@ -89,6 +79,8 @@ type ProjectTabsProps = {
   tasksContent: ReactNode;
   calendarContent: ReactNode;
   sprints: ProjectSprint[];
+  projectTasks: ProjectTaskItem[];
+  sidebarSprints: ProjectSidebarSprint[];
   epics: BacklogEpic[];
   standaloneStories: BacklogStory[];
   standaloneTasks: BacklogTask[];
@@ -109,152 +101,6 @@ type TabId = (typeof tabs)[number]["id"];
 
 const initialMemberState: MemberActionState = {};
 
-const taskStatusLabels: Record<BacklogTask["status"], string> = {
-  TODO: "À faire",
-  IN_PROGRESS: "En cours",
-  TO_REVIEW: "À revoir",
-  DONE: "Terminée",
-};
-
-const storyStatusLabels: Record<StoryStatus, string> = {
-  TODO: "À faire",
-  IN_PROGRESS: "En cours",
-  DONE: "Terminée",
-};
-
-const storyStatusStyles: Record<StoryStatus, string> = {
-  TODO: "bg-slate-100 text-slate-700",
-  IN_PROGRESS: "bg-blue-100 text-blue-700",
-  DONE: "bg-emerald-100 text-emerald-700",
-};
-
-function TaskStatusControl({
-  projectId,
-  storyId,
-  task,
-  onUpdated,
-}: {
-  projectId: string;
-  storyId: string;
-  task: BacklogTask;
-  onUpdated: (
-    taskId: string,
-    status: BacklogTask["status"],
-  ) => void;
-}) {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-
-  function updateStatus(status: BacklogTask["status"]) {
-    setError("");
-
-    startTransition(async () => {
-      const result = await updateStoryTaskStatus(
-        projectId,
-        storyId,
-        task.id,
-        status,
-      );
-
-      if (!result.success) {
-        setError(result.error ?? "Impossible de modifier l'état.");
-        return;
-      }
-
-      onUpdated(task.id, status);
-    });
-  }
-
-  return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
-      <label htmlFor={`task-status-${task.id}`} className="sr-only">
-        État de la sous-tâche {task.title}
-      </label>
-      <select
-        id={`task-status-${task.id}`}
-        value={task.status}
-        onChange={(event) =>
-          updateStatus(
-            event.target.value as BacklogTask["status"],
-          )
-        }
-        disabled={isPending}
-        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
-      >
-        {Object.entries(taskStatusLabels).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      {error && <span className="text-xs text-red-600">{error}</span>}
-    </div>
-  );
-}
-
-function TaskAssigneeControl({
-  projectId,
-  storyId,
-  task,
-  assignees,
-  onUpdated,
-}: {
-  projectId: string;
-  storyId: string;
-  task: BacklogTask;
-  assignees: ProjectMember[];
-  onUpdated: (taskId: string, assignee: ProjectMember | null) => void;
-}) {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-
-  function updateAssignee(assigneeId: string) {
-    setError("");
-    const assignee =
-      assignees.find((person) => person.id === assigneeId) ?? null;
-
-    startTransition(async () => {
-      const result = await updateStoryTaskAssignee(
-        projectId,
-        storyId,
-        task.id,
-        assigneeId || null,
-      );
-
-      if (!result.success) {
-        setError(
-          result.error ?? "Impossible de modifier le responsable.",
-        );
-        return;
-      }
-
-      onUpdated(task.id, assignee);
-    });
-  }
-
-  return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
-      <label htmlFor={`task-assignee-${task.id}`} className="sr-only">
-        Personne assignée à la sous-tâche {task.title}
-      </label>
-      <select
-        id={`task-assignee-${task.id}`}
-        value={task.assignee?.id ?? ""}
-        onChange={(event) => updateAssignee(event.target.value)}
-        disabled={isPending}
-        className="max-w-36 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
-      >
-        <option value="">Non assignée</option>
-        {assignees.map((person) => (
-          <option key={person.id} value={person.id}>
-            {person.name || person.email}
-          </option>
-        ))}
-      </select>
-      {error && <span className="text-xs text-red-600">{error}</span>}
-    </div>
-  );
-}
 
 function StorySprintAssignment({
   projectId,
@@ -349,6 +195,8 @@ export default function ProjectTabs({
   tasksContent,
   calendarContent,
   sprints,
+  projectTasks,
+  sidebarSprints,
   epics,
   standaloneStories,
   standaloneTasks,
@@ -357,8 +205,8 @@ export default function ProjectTabs({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [selectedStory, setSelectedStory] =
-    useState<BacklogStory | null>(null);
+  const [selectedItem, setSelectedItem] =
+    useState<ProjectItemSelection | null>(null);
 
   const tabParam = searchParams.get("tab");
   const activeTab: TabId = tabs.some((item) => item.id === tabParam)
@@ -385,6 +233,7 @@ export default function ProjectTabs({
     ...epics.flatMap((epic) =>
       epic.stories.map((story) => ({
         ...story,
+        epicId: epic.id,
         epicName: epic.name,
       })),
     ),
@@ -393,6 +242,25 @@ export default function ProjectTabs({
       epicName: null,
     })),
   ];
+
+  function handleProjectTaskClick(event: ReactMouseEvent<HTMLDivElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const taskCard = target.closest<HTMLElement>("[data-project-task-id]");
+    const taskId = taskCard?.dataset.projectTaskId;
+    if (!taskId) return;
+
+    const task = projectTasks.find((item) => item.id === taskId);
+    if (!task) return;
+
+    event.preventDefault();
+    setSelectedItem({ type: "task", item: task });
+  }
 
   const unfinishedStories = projectStories.filter((story) => {
     const isUnfinished =
@@ -409,7 +277,7 @@ export default function ProjectTabs({
   );
 
   return (
-    <div>
+    <div onClickCapture={handleProjectTaskClick}>
       <nav
         className="mb-6 flex gap-6 overflow-x-auto border-b border-slate-200"
         aria-label="Sections du projet"
@@ -446,6 +314,9 @@ export default function ProjectTabs({
           epics={epics}
           standaloneStories={standaloneStories}
           standaloneTasks={standaloneTasks ?? []}
+          onSelectEpic={(epic) => setSelectedItem({ type: "epic", item: epic })}
+          onSelectStory={(story) => setSelectedItem({ type: "story", item: story })}
+          onSelectTask={(task) => setSelectedItem({ type: "task", item: task })}
         />
       )}
 
@@ -460,7 +331,7 @@ export default function ProjectTabs({
               );
 
               if (story) {
-                setSelectedStory(story);
+                setSelectedItem({ type: "story", item: story });
               }
             }}
           />
@@ -497,7 +368,7 @@ export default function ProjectTabs({
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
                         <button
                           type="button"
-                          onClick={() => setSelectedStory(story)}
+                          onClick={() => setSelectedItem({ type: "story", item: story })}
                           className="truncate text-left hover:text-blue-700"
                         >
                           {story.title}
@@ -657,238 +528,25 @@ export default function ProjectTabs({
         />
       )}
 
-      {selectedStory && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/30"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setSelectedStory(null);
-            }
+      {selectedItem && (
+        <ProjectItemSidebar
+          projectId={projectId}
+          selection={selectedItem}
+          epics={epics.map(({ id, name, description }) => ({ id, name, description }))}
+          stories={projectStories.map(({ id, title, description, epicId }) => ({
+            id,
+            title,
+            description,
+            epicId,
+          }))}
+          sprints={sidebarSprints}
+          members={assignees}
+          onClose={() => setSelectedItem(null)}
+          onSaved={() => {
+            setSelectedItem(null);
+            router.refresh();
           }}
-        >
-          <aside
-            className="relative h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="story-panel-title"
-          >
-            <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
-              <div className="min-w-0">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Story
-                </p>
-                <h2
-                  id="story-panel-title"
-                  className="mt-1 break-words text-xl font-semibold text-slate-900"
-                >
-                  {selectedStory.title}
-                </h2>
-                <span
-                  className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${storyStatusStyles[getStoryStatus(selectedStory.tasks)]}`}
-                >
-                  {storyStatusLabels[getStoryStatus(selectedStory.tasks)]}
-                </span>
-                <div className="mt-3">
-                  <p className="text-xs font-medium text-slate-500">
-                    Personnes assignées
-                  </p>
-                  {getStoryAssignees(selectedStory.tasks).length > 0 ? (
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      {getStoryAssignees(selectedStory.tasks).map((person) => (
-                        <span
-                          key={person.id}
-                          className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
-                        >
-                          {person.name || person.email}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-xs text-slate-500">
-                      Aucune personne assignée
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedStory(null)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                aria-label="Fermer le détail de la story"
-              >
-                ×
-              </button>
-            </header>
-
-            <div className="space-y-6 p-6">
-              <section>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Description
-                </h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                  {selectedStory.description ||
-                    "Aucune description pour cette story."}
-                </p>
-              </section>
-
-              <section>
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Progression
-                  </h3>
-                  <span className="text-sm text-slate-500">
-                    {
-                      selectedStory.tasks.filter(
-                        (task) => task.status === "DONE",
-                      ).length
-                    }
-                    /{selectedStory.tasks.length} tâches terminées
-                  </span>
-                </div>
-
-                <div
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"
-                  role="progressbar"
-                  aria-label={`Progression de ${selectedStory.title}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={
-                    selectedStory.tasks.length > 0
-                      ? Math.round(
-                          (selectedStory.tasks.filter(
-                            (task) => task.status === "DONE",
-                          ).length /
-                            selectedStory.tasks.length) *
-                            100,
-                        )
-                      : 0
-                  }
-                >
-                  <div
-                    className="h-full rounded-full bg-blue-600"
-                    style={{
-                      width: `${
-                        selectedStory.tasks.length > 0
-                          ? Math.round(
-                              (selectedStory.tasks.filter(
-                                (task) => task.status === "DONE",
-                              ).length /
-                                selectedStory.tasks.length) *
-                                100,
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Tâches associées
-                </h3>
-
-                {selectedStory.tasks.length === 0 ? (
-                  <p className="mt-3 text-sm text-slate-500">
-                    Aucune tâche associée à cette story.
-                  </p>
-                ) : (
-                  <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
-                    {selectedStory.tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        className="flex items-center gap-3 px-4 py-3"
-                      >
-                        <span
-                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                            task.status === "DONE"
-                              ? "bg-emerald-500"
-                              : "bg-blue-500"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <Link
-                            href={`/projects/${projectId}/tasks/${task.id}/edit`}
-                            className="block truncate text-sm font-medium text-slate-800 hover:text-blue-700"
-                          >
-                            {task.title}
-                          </Link>
-                          <span className="text-xs text-slate-500">
-                            {task.type === "BUG" ? "Bug" : "Tâche"}
-                          </span>
-                        </span>
-                        <TaskStatusControl
-                          projectId={projectId}
-                          storyId={selectedStory.id}
-                          task={task}
-                          onUpdated={(taskId, status) => {
-                            setSelectedStory((current) =>
-                              current
-                                ? {
-                                    ...current,
-                                    tasks: current.tasks.map(
-                                      (currentTask) =>
-                                        currentTask.id === taskId
-                                          ? {
-                                              ...currentTask,
-                                              status,
-                                            }
-                                          : currentTask,
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                        />
-                        <TaskAssigneeControl
-                          projectId={projectId}
-                          storyId={selectedStory.id}
-                          task={task}
-                          assignees={assignees}
-                          onUpdated={(taskId, assignee) => {
-                            setSelectedStory((current) =>
-                              current
-                                ? {
-                                    ...current,
-                                    tasks: current.tasks.map(
-                                      (currentTask) =>
-                                        currentTask.id === taskId
-                                          ? {
-                                              ...currentTask,
-                                              assignee,
-                                            }
-                                          : currentTask,
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Sprint
-                </h3>
-                <div className="mt-3">
-                  <StorySprintAssignment
-                    key={selectedStory.id}
-                    projectId={projectId}
-                    story={selectedStory}
-                    sprints={sprints}
-                  />
-                </div>
-              </section>
-            </div>
-          </aside>
-        </div>
+        />
       )}
     </div>
   );

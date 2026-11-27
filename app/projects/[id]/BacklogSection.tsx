@@ -1,43 +1,25 @@
 
 "use client";
 
-import { useState, useTransition } from "react";
-import type { FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type {
+  ProjectEpicItem,
+  ProjectStoryItem,
+  ProjectTaskItem,
+} from "./project-item-types";
 
-import {
-  updateBacklogEpic,
-  updateBacklogStory,
-  deleteBacklogEpic,
-  deleteBacklogStory,
-} from "./actions";
-
-type BacklogTask = {
-  id: string;
-  title: string;
-  type: "TASK" | "BUG";
-  status: "TODO" | "IN_PROGRESS" | "TO_REVIEW" | "DONE";
-  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-};
-
-type BacklogStory = {
-  id: string;
-  title: string;
-  tasks: BacklogTask[];
-};
-
-type BacklogEpic = {
-  id: string;
-  name: string;
-  stories: BacklogStory[];
-};
+type BacklogTask = ProjectTaskItem;
+type BacklogStory = ProjectStoryItem & { tasks: BacklogTask[] };
+type BacklogEpic = ProjectEpicItem & { stories: BacklogStory[] };
 
 type BacklogSectionProps = {
   projectId: string;
   epics?: BacklogEpic[];
   standaloneStories?: BacklogStory[];
   standaloneTasks?: BacklogTask[];
+  onSelectEpic: (epic: BacklogEpic) => void;
+  onSelectStory: (story: BacklogStory) => void;
+  onSelectTask: (task: BacklogTask) => void;
 };
 
 const statusLabels: Record<BacklogTask["status"], string> = {
@@ -135,11 +117,11 @@ function CompactProgress({
 }
 
 function TaskList({
-  projectId,
   tasks,
+  onSelectTask,
 }: {
-  projectId: string;
   tasks: BacklogTask[];
+  onSelectTask: (task: BacklogTask) => void;
 }) {
   if (tasks.length === 0) {
     return (
@@ -152,10 +134,11 @@ function TaskList({
   return (
     <div className="mt-3 space-y-2">
       {tasks.map((task) => (
-        <Link
+        <button
           key={task.id}
-          href={`/projects/${projectId}/tasks/${task.id}/edit`}
-          className={`flex flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-3 transition hover:bg-slate-50 ${
+          type="button"
+          onClick={() => onSelectTask(task)}
+          className={`flex w-full flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-3 text-left transition hover:bg-slate-50 ${
             task.type === "BUG"
               ? "border-red-200"
               : task.status === "DONE"
@@ -196,385 +179,124 @@ function TaskList({
           >
             {priorityLabels[task.priority]}
           </span>
-        </Link>
+        </button>
       ))}
     </div>
   );
 }
 
 function StoryCard({
-  projectId,
   story,
-  epics,
-  currentEpicId,
+  onSelectStory,
+  onSelectTask,
 }: {
-  projectId: string;
   story: BacklogStory;
-  epics: BacklogEpic[];
-  currentEpicId: string | null;
+  onSelectStory: (story: BacklogStory) => void;
+  onSelectTask: (task: BacklogTask) => void;
 }) {
-  const router = useRouter();
-
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(story.title);
-  const [epicId, setEpicId] = useState(currentEpicId ?? "");
-  const [error, setError] = useState("");
-  const [isPending, startTransition] = useTransition();
-
   const progress = getStoryProgress(story);
 
-  function saveStory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    startTransition(async () => {
-      const result = await updateBacklogStory(
-        projectId,
-        story.id,
-        title,
-        epicId || null,
-      );
-
-      if (!result.success) {
-        setError(result.error ?? "Erreur lors de la modification.");
-        return;
-      }
-
-      setEditing(false);
-      router.refresh();
-    });
-  }
-
-  function cancelEditing() {
-    setTitle(story.title);
-    setEpicId(currentEpicId ?? "");
-    setError("");
-    setEditing(false);
-  }
-
-  function removeStory() {
-    if (
-      !window.confirm(
-        `Supprimer la Story "${story.title}" ?`,
-      )
-    ) {
-      return;
-    }
-
-    setError("");
-
-    startTransition(async () => {
-      const result = await deleteBacklogStory(projectId, story.id);
-
-      if (!result.success) {
-        setError(result.error ?? "Erreur lors de la suppression.");
-        return;
-      }
-
-      router.refresh();
-    });
-  }
-
   return (
-    <div className="overflow-hidden rounded-xl border border-sky-200 bg-white">
-      <div className="border-b border-sky-100 bg-sky-50/80 p-3 sm:p-4">
-        {editing ? (
-          <form onSubmit={saveStory} className="space-y-4">
-            <div>
-              <label
-                htmlFor={`story-title-${story.id}`}
-                className="mb-1.5 block text-sm font-semibold text-slate-700"
-              >
-                Titre de la Story
-              </label>
+    <article className="overflow-hidden rounded-xl border border-sky-200 bg-white">
+      <header className="border-b border-sky-100 bg-sky-50/80 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+            <span className="text-lg" aria-hidden="true">◈</span>
+          </div>
 
-              <input
-                id={`story-title-${story.id}`}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                required
-                maxLength={200}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`story-epic-${story.id}`}
-                className="mb-1.5 block text-sm font-semibold text-slate-700"
-              >
-                Epic associée
-              </label>
-
-              <select
-                id={`story-epic-${story.id}`}
-                value={epicId}
-                onChange={(event) => setEpicId(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-              >
-                <option value="">Aucune Epic</option>
-                {epics.map((epic) => (
-                  <option key={epic.id} value={epic.id}>
-                    {epic.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {error && (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isPending ? "Enregistrement..." : "Enregistrer"}
-              </button>
-
-              <button
-                type="button"
-                onClick={removeStory}
-                disabled={isPending}
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
-              >
-                Supprimer la Story
-              </button>
-
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={cancelEditing}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-              >
-                Annuler
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-              <span className="text-lg" aria-hidden="true">
-                ◈
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <h3 className="break-words font-semibold text-slate-900">
-                {story.title}
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                {story.tasks.length} tâche(s) ou bug(s)
-              </p>
-            </div>
-
-            <CompactProgress
-              value={progress}
-              color="bg-sky-600"
-              textColor="text-sky-800"
-            />
-
+          <div className="min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => {
-                setTitle(story.title);
-                setEpicId(currentEpicId ?? "");
-                setError("");
-                setEditing(true);
-              }}
-              className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+              onClick={() => onSelectStory(story)}
+              className="break-words text-left font-semibold text-slate-900 hover:text-sky-700"
             >
-              Modifier
+              {story.title}
             </button>
+            <p className="mt-1 text-xs text-slate-500">
+              {story.tasks.length} tâche(s) ou bug(s)
+            </p>
           </div>
-        )}
-      </div>
 
-      {!editing && (
-        <div className="p-3">
-          <TaskList projectId={projectId} tasks={story.tasks} />
+          <CompactProgress
+            value={progress}
+            color="bg-sky-600"
+            textColor="text-sky-800"
+          />
+
+          <button
+            type="button"
+            onClick={() => onSelectStory(story)}
+            className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+          >
+            Modifier
+          </button>
         </div>
-      )}
-    </div>
+      </header>
+
+      <div className="p-3">
+        <TaskList tasks={story.tasks} onSelectTask={onSelectTask} />
+      </div>
+    </article>
   );
 }
-
 function EpicCard({
-  projectId,
   epic,
-  epics,
+  onSelectEpic,
+  onSelectStory,
+  onSelectTask,
 }: {
-  projectId: string;
   epic: BacklogEpic;
-  epics: BacklogEpic[];
+  onSelectEpic: (epic: BacklogEpic) => void;
+  onSelectStory: (story: BacklogStory) => void;
+  onSelectTask: (task: BacklogTask) => void;
 }) {
-  const router = useRouter();
-
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(epic.name);
-  const [error, setError] = useState("");
-  const [isPending, startTransition] = useTransition();
-
   const progress = getEpicProgress(epic);
   const totalTasks = epic.stories.reduce(
     (total, story) => total + story.tasks.length,
     0,
   );
 
-  function saveEpic(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    startTransition(async () => {
-      const result = await updateBacklogEpic(
-        projectId,
-        epic.id,
-        name,
-      );
-
-      if (!result.success) {
-        setError(result.error ?? "Erreur lors de la modification.");
-        return;
-      }
-
-      setEditing(false);
-      router.refresh();
-    });
-  }
-
-  function removeEpic() {
-    if (
-      !window.confirm(
-        `Supprimer l'Epic "${epic.name}" ?`,
-      )
-    ) {
-      return;
-    }
-
-    setError("");
-
-    startTransition(async () => {
-      const result = await deleteBacklogEpic(projectId, epic.id);
-
-      if (!result.success) {
-        setError(result.error ?? "Erreur lors de la suppression.");
-        return;
-      }
-
-      router.refresh();
-    });
-  }
-
   return (
     <section className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-sm">
-      <div className="border-b border-violet-200 bg-violet-50 p-3 sm:p-4">
-        {editing ? (
-          <form onSubmit={saveEpic} className="space-y-4">
-            <div>
-              <label
-                htmlFor={`epic-name-${epic.id}`}
-                className="mb-1.5 block text-sm font-semibold text-violet-900"
-              >
-                Nom de l&apos;Epic
-              </label>
+      <header className="border-b border-violet-200 bg-violet-50 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
+            <span className="text-xl" aria-hidden="true">◆</span>
+          </div>
 
-              <input
-                id={`epic-name-${epic.id}`}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                maxLength={200}
-                className="w-full rounded-lg border border-violet-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isPending ? "Enregistrement..." : "Enregistrer"}
-              </button>
-
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={removeEpic}
-                disabled={isPending}
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                onClick={() => onSelectEpic(epic)}
+                className="break-words text-left text-base font-bold text-violet-950 hover:text-violet-700"
               >
-                Supprimer l&apos;Epic
+                {epic.name}
               </button>
-
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => {
-                  setName(epic.name);
-                  setError("");
-                  setEditing(false);
-                }}
-                className="rounded-lg border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-50"
-              >
-                Annuler
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
-              <span className="text-xl" aria-hidden="true">
-                ◆
+              <span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-semibold text-violet-800">
+                Epic
               </span>
             </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="break-words text-base font-bold text-violet-950">
-                  {epic.name}
-                </h3>
-
-                <span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-semibold text-violet-800">
-                  Epic
-                </span>
-              </div>
-
-              <p className="mt-1 text-sm text-violet-800/80">
-                {epic.stories.length} Story(s) · {totalTasks} tâche(s) ou
-                bug(s)
-              </p>
-            </div>
-
-            <CompactProgress
-              value={progress}
-              color="bg-violet-600"
-              textColor="text-violet-900"
-            />
-
-            <button
-              type="button"
-              onClick={() => {
-                setName(epic.name);
-                setError("");
-                setEditing(true);
-              }}
-              className="rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
-            >
-              Modifier
-            </button>
+            <p className="mt-1 text-sm text-violet-800/80">
+              {epic.stories.length} Story(s) · {totalTasks} tâche(s) ou bug(s)
+            </p>
           </div>
-        )}
-      </div>
+
+          <CompactProgress
+            value={progress}
+            color="bg-violet-600"
+            textColor="text-violet-900"
+          />
+
+          <button
+            type="button"
+            onClick={() => onSelectEpic(epic)}
+            className="rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
+          >
+            Modifier
+          </button>
+        </div>
+      </header>
 
       <div className="space-y-3 p-3 sm:p-4">
         {epic.stories.length === 0 ? (
@@ -585,10 +307,9 @@ function EpicCard({
           epic.stories.map((story) => (
             <StoryCard
               key={story.id}
-              projectId={projectId}
               story={story}
-              epics={epics}
-              currentEpicId={epic.id}
+              onSelectStory={onSelectStory}
+              onSelectTask={onSelectTask}
             />
           ))
         )}
@@ -596,12 +317,14 @@ function EpicCard({
     </section>
   );
 }
-
 export default function BacklogSection({
   projectId,
   epics = [],
   standaloneStories = [],
   standaloneTasks = [],
+  onSelectEpic,
+  onSelectStory,
+  onSelectTask,
 }: BacklogSectionProps) {
   const totalStandaloneTasks = standaloneStories.reduce(
     (total, story) => total + story.tasks.length,
@@ -656,9 +379,10 @@ export default function BacklogSection({
             {epics.map((epic) => (
               <EpicCard
                 key={epic.id}
-                projectId={projectId}
                 epic={epic}
-                epics={epics}
+                onSelectEpic={onSelectEpic}
+                onSelectStory={onSelectStory}
+                onSelectTask={onSelectTask}
               />
             ))}
           </div>
@@ -697,10 +421,9 @@ export default function BacklogSection({
             {standaloneStories.map((story) => (
               <StoryCard
                 key={story.id}
-                projectId={projectId}
                 story={story}
-                epics={epics}
-                currentEpicId={null}
+                onSelectStory={onSelectStory}
+                onSelectTask={onSelectTask}
               />
             ))}
           </div>
@@ -742,7 +465,7 @@ export default function BacklogSection({
               Aucune tâche ou aucun bug sans Story.
             </p>
           ) : (
-            <TaskList projectId={projectId} tasks={standaloneTasks} />
+            <TaskList tasks={standaloneTasks} onSelectTask={onSelectTask} />
           )}
         </div>
       </section>
