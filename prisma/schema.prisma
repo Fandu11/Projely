@@ -113,10 +113,12 @@ model Project {
 
   teams Team[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lastUseDate DateTime?
 
   @@index([ownerId])
+  @@index([lastUseDate])
 }
 
 model Sprint {
