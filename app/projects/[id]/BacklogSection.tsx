@@ -103,12 +103,12 @@ function CompactProgress({
   textColor: string;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <div className="w-16 sm:w-20">
+    <div className="flex shrink-0 items-center gap-1.5">
+      <div className="w-12">
         <ProgressBar value={value} color={color} />
       </div>
       <span
-        className={`min-w-9 text-right text-xs font-bold tabular-nums ${textColor}`}
+        className={`min-w-7 text-right text-[10px] font-bold tabular-nums ${textColor}`}
       >
         {value}%
       </span>
@@ -132,13 +132,13 @@ function TaskList({
   }
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-1">
       {tasks.map((task) => (
         <button
           key={task.id}
           type="button"
           onClick={() => onSelectTask(task)}
-          className={`flex w-full flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-3 text-left transition hover:bg-slate-50 ${
+          className={`flex w-full flex-nowrap items-center gap-1.5 rounded-md border bg-white px-1.5 py-0.5 text-left transition hover:bg-slate-50 ${
             task.type === "BUG"
               ? "border-red-200"
               : task.status === "DONE"
@@ -147,7 +147,7 @@ function TaskList({
           }`}
         >
           <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] ${
               task.type === "BUG"
                 ? "bg-red-100 text-red-700"
                 : task.status === "DONE"
@@ -159,23 +159,21 @@ function TaskList({
             {task.type === "BUG" ? "!" : "✓"}
           </span>
 
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-slate-800">
-              {task.title}
-            </span>
-            <span className="mt-1 block text-xs text-slate-500">
-              {task.type === "BUG" ? "Bug" : "Tâche"}
-            </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-800">
+            {task.title}
           </span>
 
+          <span className="shrink-0 text-[10px] text-slate-500">
+            {task.type === "BUG" ? "Bug" : "Tâche"}
+          </span>
           <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusColors[task.status]}`}
+            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${statusColors[task.status]}`}
           >
             {statusLabels[task.status]}
           </span>
 
           <span
-            className={`text-xs font-medium ${priorityColors[task.priority]}`}
+            className={`shrink-0 text-[10px] font-medium ${priorityColors[task.priority]}`}
           >
             {priorityLabels[task.priority]}
           </span>
@@ -198,23 +196,23 @@ function StoryCard({
 
   return (
     <article className="overflow-hidden rounded-xl border border-sky-200 bg-white">
-      <header className="border-b border-sky-100 bg-sky-50/80 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-            <span className="text-lg" aria-hidden="true">◈</span>
+      <header className="border-b border-sky-100 bg-sky-50/80 p-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sky-100 text-sky-700">
+            <span className="text-sm" aria-hidden="true">◈</span>
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
               onClick={() => onSelectStory(story)}
-              className="break-words text-left font-semibold text-slate-900 hover:text-sky-700"
+              className="truncate text-left text-sm font-semibold text-slate-900 hover:text-sky-700"
             >
               {story.title}
             </button>
-            <p className="mt-1 text-xs text-slate-500">
-              {story.tasks.length} tâche(s) ou bug(s)
-            </p>
+            <span className="shrink-0 text-[10px] text-slate-500">
+              {story.tasks.length} élément(s)
+            </span>
           </div>
 
           <CompactProgress
@@ -226,14 +224,14 @@ function StoryCard({
           <button
             type="button"
             onClick={() => onSelectStory(story)}
-            className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+            className="rounded-md border border-sky-200 bg-white px-2 py-1 text-[10px] font-semibold text-sky-700 transition hover:bg-sky-100"
           >
             Modifier
           </button>
         </div>
       </header>
 
-      <div className="p-3">
+      <div className="p-1.5">
         <TaskList tasks={story.tasks} onSelectTask={onSelectTask} />
       </div>
     </article>
@@ -258,28 +256,28 @@ function EpicCard({
 
   return (
     <section className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-sm">
-      <header className="border-b border-violet-200 bg-violet-50 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
-            <span className="text-xl" aria-hidden="true">◆</span>
+      <header className="border-b border-violet-200 bg-violet-50 p-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-200 text-violet-800">
+            <span className="text-base" aria-hidden="true">◆</span>
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onSelectEpic(epic)}
-                className="break-words text-left text-base font-bold text-violet-950 hover:text-violet-700"
+                className="truncate text-left text-sm font-bold text-violet-950 hover:text-violet-700"
               >
                 {epic.name}
               </button>
-              <span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-semibold text-violet-800">
+              <span className="shrink-0 rounded-full bg-violet-200 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">
                 Epic
               </span>
             </div>
-            <p className="mt-1 text-sm text-violet-800/80">
-              {epic.stories.length} Story(s) · {totalTasks} tâche(s) ou bug(s)
-            </p>
+            <span className="shrink-0 text-[10px] text-violet-800/80">
+              {epic.stories.length} stories · {totalTasks} éléments
+            </span>
           </div>
 
           <CompactProgress
@@ -291,14 +289,14 @@ function EpicCard({
           <button
             type="button"
             onClick={() => onSelectEpic(epic)}
-            className="rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 transition hover:bg-violet-100"
+            className="rounded-md border border-violet-200 bg-white px-2 py-1 text-[10px] font-semibold text-violet-800 transition hover:bg-violet-100"
           >
             Modifier
           </button>
         </div>
       </header>
 
-      <div className="space-y-3 p-3 sm:p-4">
+      <div className="space-y-1.5 p-1.5">
         {epic.stories.length === 0 ? (
           <p className="rounded-lg border border-dashed border-violet-200 bg-violet-50/50 p-4 text-sm text-slate-500">
             Aucune Story dans cette Epic.
@@ -332,16 +330,16 @@ export default function BacklogSection({
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* Epics et leurs Stories */}
       <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
                 ◆
               </span>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900">
                 Epics et Stories
               </h2>
             </div>
@@ -375,7 +373,7 @@ export default function BacklogSection({
             Aucune Epic pour le moment.
           </p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-2">
             {epics.map((epic) => (
               <EpicCard
                 key={epic.id}
@@ -391,13 +389,13 @@ export default function BacklogSection({
 
       {/* Stories indépendantes */}
       <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
                 ◈
               </span>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900">
                 Stories sans Epic
               </h2>
             </div>
@@ -417,7 +415,7 @@ export default function BacklogSection({
             Aucune Story sans Epic.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {standaloneStories.map((story) => (
               <StoryCard
                 key={story.id}
@@ -438,13 +436,13 @@ export default function BacklogSection({
 
       {/* Tâches et bugs sans Story */}
       <section>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                 ✓
               </span>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900">
                 Tâches et bugs sans Story
               </h2>
             </div>
@@ -459,7 +457,7 @@ export default function BacklogSection({
           </span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-2">
           {standaloneTasks.length === 0 ? (
             <p className="text-sm text-slate-500">
               Aucune tâche ou aucun bug sans Story.
