@@ -92,7 +92,7 @@ export default function SidebarClient({
   }, [pathname]);
 
   return (
-    <aside className="flex min-h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900 p-5 text-white">
+    <aside className="fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col overflow-y-auto border-r border-slate-800 bg-slate-900 p-5 text-white">
       <Link href="/" className="mb-8 text-2xl font-bold">
         Project<span className="text-indigo-400">Ly</span>
       </Link>

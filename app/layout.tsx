@@ -19,9 +19,11 @@ export default function RootLayout({
     <html lang="fr">
       <body>
         <div className="flex min-h-screen bg-slate-50">
-          <Suspense fallback={<SidebarFallback />}>
-            <Sidebar />
-          </Suspense>
+          <div className="w-64 shrink-0">
+            <Suspense fallback={<SidebarFallback />}>
+              <Sidebar />
+            </Suspense>
+          </div>
 
           <div className="min-w-0 flex-1">
             <Suspense fallback={<NavbarFallback />}>
@@ -49,7 +51,7 @@ function NavbarFallback() {
 
 function SidebarFallback() {
   return (
-    <aside className="min-h-screen w-64 shrink-0 border-r border-slate-800 bg-slate-900 p-5">
+    <aside className="fixed inset-y-0 left-0 z-40 h-screen w-64 overflow-hidden border-r border-slate-800 bg-slate-900 p-5">
       <div className="h-8 w-32 animate-pulse rounded bg-slate-700" />
       <div className="mt-10 space-y-3">
         {Array.from({ length: 7 }, (_, index) => (
